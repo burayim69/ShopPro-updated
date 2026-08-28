@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ShopPro - Restock History</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+</head>
+<body>
+<div class="wrapper">
+    {% include '_sidebar.html' %}
+
+    <main id="content" class="p-4 w-100">
+        <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
+            <div>
+                <h2 class="mb-1">Restock History</h2>
+                <p class="text-muted mb-0">View all stock additions made to your inventory.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('products') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i> New Restock</a>
+                <a href="{{ url_for('export_restocks', timeframe='all') }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-export me-1"></i> Export CSV</a>
+                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Summary cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-4"><div class="card p-3 shadow-sm h-100"><small class="text-muted">Total Restocks</small><h3 class="mb-0">{{ restocks|length }}</h3></div></div>
+            <div class="col-sm-4"><div class="card p-3 shadow-sm h-100"><small class="text-muted">Total Quantity Added</small><h3 class="mb-0">{{ total_quantity|default(0) }}</h3></div></div>
+            <div class="col-sm-4"><div class="card p-3 shadow-sm h-100"><small class="text-muted">Total Restock Cost</small><h3 class="mb-0">${{ "%.2f"|format(total_cost|default(0)) }}</h3></div></div>
+        </div>
+
+        <!-- Filters -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-transparent"><h5 class="mb-0">Filter History</h5></div>
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('restock_history') }}" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label for="search" class="form-label">Search Product</label>
+                        <input type="text" name="search" id="search" class="form-control" value="{{ request.args.get('search', '') }}" placeholder="Product name...">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="supplier" class="form-label">Supplier</label>
+                        <input type="text" name="supplier" id="supplier" class="form-control" value="{{ request.args.get('supplier', '') }}" placeholder="Supplier...">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="date_from" class="form-label">From</label>
+                        <input type="date" name="date_from" id="date_from" class="form-control" value="{{ request.args.get('date_from', '') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="date_to" class="form-label">To</label>
+                        <input type="date" name="date_to" id="date_to" class="form-control" value="{{ request.args.get('date_to', '') }}">
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-fill">Search</button>
+                        <a href="{{ url_for('restock_history') }}" class="btn btn-outline-secondary flex-fill">Clear</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Records -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-transparent"><h5 class="mb-0">Restock Records</h5></div>
+            <div class="card-body">
+                {% if restocks %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th><th>Product</th><th>Previous Stock</th><th>Quantity Added</th>
+                                <th>New Stock</th><th>Supplier</th><th>Unit Cost</th><th>Total Cost</th><th>User</th><th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for restock in restocks %}
+                            <tr>
+                                <td>{% if restock.timestamp %}{{ restock.timestamp.strftime('%Y-%m-%d %H:%M') }}{% else %}-{% endif %}</td>
+                                <td><strong>{{ restock.product_name if restock.product_name else 'Deleted Product' }}</strong></td>
+                                <td>{{ restock.previous_stock|default(0) }}</td>
+                                <td><span class="badge bg-success-subtle text-success-emphasis">+{{ restock.quantity|default(0) }}</span></td>
+                                <td>{{ restock.new_stock|default(0) }}</td>
+                                <td>{{ restock.supplier|default('-') }}</td>
+                                <td>${{ "%.2f"|format(restock.unit_cost|default(0)) }}</td>
+                                <td><strong>${{ "%.2f"|format(restock.total_cost|default(0)) }}</strong></td>
+                                <td>{{ restock.restocked_by if restock.restocked_by else '-' }}</td>
+                                <td>
+                                    {% if restock.note %}
+                                        <span title="{{ restock.note }}">{{ restock.note[:50] }}{% if restock.note|length > 50 %}...{% endif %}</span>
+                                    {% else %}-{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="fa-solid fa-box-open fa-2x mb-3 d-block"></i>
+                    <h5>No Restock Records</h5>
+                    <p class="mb-3">There are currently no restock records matching your search.</p>
+                    <a href="{{ url_for('products') }}" class="btn btn-primary">Add Your First Restock</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+function toggleTheme() {
+  const h = document.documentElement;
+  const t = h.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+  h.setAttribute('data-bs-theme', t);
+  localStorage.setItem('theme', t);
+}
+</script>
+</body>
+</html>

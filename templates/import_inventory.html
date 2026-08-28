@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ShopPro - Import Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+    </script>
+</head>
+<body>
+
+<div class="wrapper">
+    <!-- Sidebar -->
+    {% include '_sidebar.html' %}
+
+    <!-- Main Content Area -->
+    <div id="content" class="p-4 w-100">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Import Inventory from Excel</h2>
+                <p class="text-muted mb-0">Upload your Excel file to add products in bulk without typing each one manually.</p>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+                <span class="badge bg-primary text-uppercase">{{ role }}: {{ username }}</span>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row">
+            <div class="col-md-8 offset-md-2">
+                <!-- Instructions -->
+                <div class="alert alert-info mb-4">
+                    <h5>How to use:</h5>
+                    <ul class="mb-0">
+                        <li><strong>Required columns:</strong> Product name (or "item", "product") + Quantity (or "qty", "stock")</li>
+                        <li><strong>Optional columns:</strong> Price, SKU, Category, Supplier, Unit (kg, boxes, etc.)</li>
+                        <li>Headers are case-insensitive and flexible</li>
+                        <li>If product exists, quantity will be added to current stock</li>
+                        <li>If product is new, it will be created</li>
+                    </ul>
+                </div>
+
+                <!-- Upload Form -->
+                <div class="card shadow-sm p-4 mb-4">
+                    <form method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        
+                        <div class="form-group mb-3">
+                            <label for="file" class="form-label"><strong>Select Excel File (.xlsx or .xls)</strong></label>
+                            <input type="file" class="form-control" id="file" name="file" accept=".xlsx,.xls" required>
+                            <small class="form-text text-muted">Max 8 MB</small>
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload me-2"></i> Upload & Preview</button>
+                            <a href="{{ url_for('products') }}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Example Table -->
+                <div class="card shadow-sm p-4">
+                    <h6 class="mb-3">Example Excel Format:</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Quantity</th>
+                                    <th>Price (optional)</th>
+                                    <th>Category (optional)</th>
+                                    <th>SKU (optional)</th>
+                                    <th>Supplier (optional)</th>
+                                    <th>Unit (optional)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Milk</td>
+                                    <td>50</td>
+                                    <td>2.50</td>
+                                    <td>Dairy</td>
+                                    <td>MK001</td>
+                                    <td>Fresh Farms</td>
+                                    <td>liters</td>
+                                </tr>
+                                <tr>
+                                    <td>Bread</td>
+                                    <td>30</td>
+                                    <td>1.00</td>
+                                    <td>Bakery</td>
+                                    <td>BR001</td>
+                                    <td>Local Bakery</td>
+                                    <td>units</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-muted small mb-0">You only need Name and Quantity columns—everything else is optional!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function toggleTheme() {
+        let html = document.documentElement;
+        let currentTheme = html.getAttribute('data-bs-theme');
+        let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+    }
+</script>
+</body>
+</html>

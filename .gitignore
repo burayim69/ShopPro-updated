@@ -1,0 +1,38 @@
+# Environment & Secret Variables
+.env
+.env.*
+!.env.example
+
+# Databases & Backups (prevents leaking transactions & secret keys)
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+instance/
+backups/
+
+# Python Bytecode & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+
+# IDE & Editor Settings
+.vscode/
+.idea/
+*.swp
+*~
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+logs/

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Shop hardware mascot badge</title>
+  <desc id="desc">An original circular hardware badge with a hard hat, lightbulb, showerhead, screwdriver and two shovels.</desc>
+  <defs>
+    <style>
+      .outline{stroke:#0d1b2d;stroke-width:12;stroke-linejoin:round;stroke-linecap:round}.steel{fill:#aebbc8}.steel-dark{fill:#657587}.orange{fill:#f58220}.orange-dark{fill:#c75b12}.yellow{fill:#ffd36b}.navy{fill:#14253b}.line{fill:none;stroke:#0d1b2d;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+  <circle cx="256" cy="256" r="244" class="steel outline"/>
+  <circle cx="256" cy="256" r="218" fill="#f58220" class="outline"/>
+  <circle cx="256" cy="256" r="190" class="navy outline"/>
+
+  <!-- Left shovel arm -->
+  <g transform="rotate(-30 130 335)">
+    <path d="M135 166v160" class="line steel-dark"/>
+    <rect x="112" y="142" width="46" height="34" rx="14" class="steel outline"/>
+    <path d="M82 324h106v85c0 31-23 55-53 55s-53-24-53-55z" class="steel outline"/>
+    <path d="M102 355h65" class="line" opacity=".45"/>
+  </g>
+  <!-- Right shovel arm -->
+  <g transform="rotate(30 382 335)">
+    <path d="M377 166v160" class="line steel-dark"/>
+    <rect x="354" y="142" width="46" height="34" rx="14" class="steel outline"/>
+    <path d="M324 324h106v85c0 31-23 55-53 55s-53-24-53-55z" class="steel outline"/>
+    <path d="M345 355h65" class="line" opacity=".45"/>
+  </g>
+
+  <!-- Lightbulb head -->
+  <path d="M256 167c-51 0-90 38-90 87 0 31 15 55 39 70 10 7 14 16 14 29v19h74v-19c0-13 4-22 14-29 24-15 39-39 39-70 0-49-39-87-90-87z" class="yellow outline"/>
+  <path d="M218 374h76v25h-76z" class="steel outline"/>
+  <path d="M225 413h62" class="line steel-dark"/>
+  <circle cx="225" cy="258" r="9" class="navy"/>
+  <circle cx="287" cy="258" r="9" class="navy"/>
+  <path d="M231 294c15 12 35 12 50 0" class="line"/>
+
+  <!-- Hard hat -->
+  <path d="M157 213c0-66 45-112 99-112s99 46 99 112v16H157z" class="orange outline"/>
+  <path d="M148 229h216c0 17-19 28-108 28s-108-11-108-28z" class="orange outline"/>
+  <path d="M256 112v102" class="line orange-dark"/>
+  <path d="M190 184c8-37 31-59 63-66" fill="none" stroke="#ffb15d" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- Showerhead torso -->
+  <path d="M191 400c12-34 37-50 65-50s53 16 65 50v28H191z" class="steel outline"/>
+  <path d="M217 393h78" class="line steel-dark"/>
+  <circle cx="220" cy="420" r="5" class="navy"/><circle cx="256" cy="420" r="5" class="navy"/><circle cx="292" cy="420" r="5" class="navy"/>
+
+  <!-- Central screwdriver -->
+  <path d="M244 436h24v33h-24z" class="orange outline"/>
+  <path d="M249 469h14l-7 24z" class="steel outline"/>
+  <path d="M249 444h14" class="line orange-dark"/>
+</svg>

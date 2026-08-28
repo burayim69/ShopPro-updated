@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in - ShopPro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-body: #F4F5FB;
+            --bg-surface: #FFFFFF;
+            --accent-primary: #5243ED;
+            --accent-hover: #4032C9;
+            --text-primary: #121217;
+            --text-secondary: #606078;
+            --border-color: #E2E4ED;
+            --radius-lg: 16px;
+        }
+
+        [data-bs-theme="dark"] {
+            --bg-body: #0E0D14;
+            --bg-surface: #181724;
+            --text-primary: #F0F0F6;
+            --text-secondary: #9090A8;
+            --border-color: #2E2D42;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, sans-serif;
+            padding: 20px;
+        }
+
+        .login-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 40px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+        }
+
+        .role-picker {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .role-choice {
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-check:checked + .role-choice {
+            border-color: var(--accent-primary);
+            background: rgba(82, 67, 237, 0.1);
+            color: var(--accent-primary);
+        }
+
+        .btn-primary-custom {
+            background-color: var(--accent-primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            width: 100%;
+        }
+
+        .btn-primary-custom:hover {
+            background-color: var(--accent-hover);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;" class="mb-4">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px;">
+                <img src="{{ url_for('static', filename='shoppro-badge.svg') }}" alt="" width="28">
+                ShopPro
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i></button>
+        </div>
+
+        <h3 style="font-weight: 700; margin-bottom: 4px;">Welcome back</h3>
+        <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 24px;">Sign in to manage your shop.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} py-2 px-3 mb-3 small" role="alert">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" id="loginForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label class="form-label small fw-semibold">SIGN IN AS</label>
+            <div class="role-picker mb-3">
+                <input type="radio" class="btn-check" name="role" id="staffRole" value="staff" checked onchange="updatePlaceholder()">
+                <label class="role-choice" for="staffRole"><i class="fa-solid fa-user-gear"></i> Owner / Staff</label>
+
+                <input type="radio" class="btn-check" name="role" id="employeeRole" value="employee" onchange="updatePlaceholder()">
+                <label class="role-choice" for="employeeRole"><i class="fa-solid fa-user"></i> Employee</label>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold" for="usernameInput">Username</label>
+                <input type="text" name="username" id="usernameInput" class="form-control" placeholder="e.g., admin" autocomplete="username" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold" for="passwordInput">Password</label>
+                <div class="input-group">
+                    <input type="password" name="password" id="passwordInput" class="form-control" autocomplete="current-password" required>
+                    <button class="btn btn-outline-secondary" type="button" onclick="togglePassword()"><i id="passwordIcon" class="fa-solid fa-eye"></i></button>
+                </div>
+            </div>
+
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" name="remember" id="rememberMe">
+                <label class="form-check-label small text-muted" for="rememberMe">Remember me for 30 days</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary-custom">Sign in to ShopPro</button>
+        </form>
+    </div>
+
+    <script>
+        function updatePlaceholder() {
+            const isStaff = document.getElementById('staffRole').checked;
+            const input = document.getElementById('usernameInput');
+            input.placeholder = isStaff ? 'e.g., admin' : 'e.g., worker';
+            input.value = '';
+        }
+        function togglePassword() {
+            const input = document.getElementById('passwordInput');
+            const icon = document.getElementById('passwordIcon');
+            const showing = input.type === 'text';
+            input.type = showing ? 'password' : 'text';
+            icon.className = showing ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+        }
+        function toggleTheme() {
+            const html = document.documentElement;
+            const theme = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-bs-theme', theme);
+            localStorage.setItem('theme', theme);
+        }
+        document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');
+    </script>
+</body>
+</html>

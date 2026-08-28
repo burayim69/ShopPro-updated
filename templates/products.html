@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ShopPro - Products</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+    </script>
+</head>
+<body>
+
+<div class="wrapper">
+    <!-- Sidebar -->
+    {% include '_sidebar.html' %}
+
+    <!-- Main Content Area -->
+    <div id="content" class="p-4 w-100">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Product Inventory</h2>
+                <p class="text-muted mb-0">{{ 'Find an item, then complete a sale in one step.' if role == 'staff' else 'Search products and complete customer sales.' }}</p>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+                <span class="badge bg-primary text-uppercase">{{ role }}: {{ username }}</span>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Actions Bar -->
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+            <form action="{{ url_for('products') }}" method="GET" class="d-flex gap-2 flex-grow-1 product-search" style="max-width: 520px;">
+                {% if selected_category %}
+                <input type="hidden" name="category" value="{{ selected_category }}">
+                {% endif %}
+                <input type="text" id="searchInput" name="search" class="form-control" placeholder="Search product, category, or SKU..." value="{{ search_query }}" oninput="liveSearch()" autofocus>
+                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-search"></i></button>
+            </form>
+
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <div class="btn-group">
+                    <a href="{{ url_for('products') }}" class="btn btn-outline-secondary {% if not selected_category %}active{% endif %}">All</a>
+                    {% for c in categories %}
+                    <div class="btn-group" role="group">
+                        <a href="{{ url_for('products', category=c) }}" class="btn btn-outline-secondary {% if selected_category == c %}active{% endif %}">{{ c }}</a>
+                        {% if role == 'staff' %}
+                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteCategoryModal" onclick="setCategoryToDelete('{{ c }}')">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+
+                {% if role == 'staff' %}
+                <!-- Add Section Button Trigger -->
+                <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+                    <i class="fa-solid fa-folder-plus me-1"></i> Add Section
+                </button>
+                <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                    <i class="fa-solid fa-plus me-1"></i> Add Product
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Products Table -->
+        <div class="card p-3 shadow-sm inventory-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Available products</h5>
+                <span class="text-muted small">{{ products|length }} item{{ '' if products|length == 1 else 's' }}</span>
+            </div>
+            <div class="table-responsive">
+            <table class="table table-hover align-middle inventory-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Category</th>
+                        {% if role == 'staff' %}<th>SKU / Location</th>{% endif %}
+                        <th>Orig. Stock</th>
+                        <th>Curr. Stock</th>
+                        <th>Price</th>
+                        <th>Expiration Date</th>
+                        <th style="width: 250px;">Sell</th>
+                        {% if role == 'staff' %}
+                        <th style="width: 120px;">Actions</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in products %}
+                    <tr>
+                        <td><strong>{{ p.name }}</strong>{% if role == 'staff' %}<br><small class="text-muted">{{ p.supplier or 'No supplier' }}</small>{% endif %}</td>
+                        <td><span class="badge bg-secondary">{{ p.category }}</span></td>
+                        {% if role == 'staff' %}
+                        <td><small>{{ p.sku or '—' }}<br>{{ p.shelf_location or '—' }}</small></td>
+                        {% endif %}
+                        <td>{{ p.original_stock }} {{ p.stock_unit or 'units' }}</td>
+                        <td>
+                            <span class="badge {% if p.stock <= p.min_stock %}bg-danger{% else %}bg-success{% endif %}">
+                                {{ p.stock }} {{ p.stock_unit or 'units' }}
+                            </span>
+                        </td>
+                        <td>${{ "%.2f"|format(p.price) }}{% if role == 'staff' %}<br><small class="text-muted">cost ${{ "%.2f"|format(p.cost_price) }}</small>{% endif %}</td>
+                        <td>
+                            {% if p.expiration_date %}
+                                {{ p.expiration_date.strftime('%Y-%m-%d') }}
+                            {% else %}
+                                <span class="text-muted">N/A</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form action="{{ url_for('sell_product', product_id=p.id) }}" method="POST" enctype="multipart/form-data" class="d-flex flex-column gap-2 sale-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="sale_token" value="{{ sale_token }}">
+                                <div class="d-flex gap-1 align-items-center">
+                                    <!-- Flexible text/number input for quantity sold -->
+                                    <input type="text" name="quantity" value="1" class="form-control form-control-sm" style="width: 70px;" title="For example: 1 or 1 {{ p.stock_unit or 'units' }}" required>
+                                    <select name="payment_method" class="form-select form-select-sm payment-select" data-id="{{ p.id }}" style="width: 100px;" required>
+                                        <option value="Cash">Cash</option>
+                                        <option value="Card">Card</option>
+                                        <option value="Transfer">Transfer</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm sell-button"><i class="fa-solid fa-cart-shopping"></i> Sell</button>
+                                </div>
+                                <div id="transfer-box-{{ p.id }}" style="display: none;" class="mt-1">
+                                    <label class="form-label text-muted small mb-0">Upload Transfer Screenshot:</label>
+                                    <input type="file" name="receipt_file" class="form-control form-control-sm" accept="image/*">
+                                </div>
+                            </form>
+                        </td>
+                        {% if role == 'staff' %}
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#adjustStockModal{{ p.id }}" title="Adjust stock">
+                                    <i class="fa-solid fa-sliders"></i>
+                                </button>
+                                <button class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#restockModal{{ p.id }}" title="Restock product">
+                                    <i class="fa-solid fa-boxes-stacked"></i>
+                                </button>
+                                <button class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#editProductModal{{ p.id }}">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <form action="{{ url_for('delete_product', product_id=p.id) }}" method="POST" onsubmit="return confirm('Delete this product?');" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            </div>
+
+                            <div class="modal fade" id="restockModal{{ p.id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form action="{{ url_for('restock_product', product_id=p.id) }}" method="POST">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Restock: {{ p.name }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body text-start">
+                                                <p class="text-muted small mb-3">Current stock: <strong>{{ p.stock }} {{ p.stock_unit or 'units' }}</strong></p>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Quantity to Add</label>
+                                                    <input type="text" name="quantity" class="form-control" placeholder="e.g., 10 {{ p.stock_unit or 'units' }}" required>
+                                                    <div class="form-text">Use the same unit as this product: {{ p.stock_unit or 'units' }}.</div>
+                                                </div>
+                                                <div class="row g-2">
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label">Unit Cost ($)</label>
+                                                        <input type="number" step="0.01" min="0" name="unit_cost" value="{{ p.cost_price or 0 }}" class="form-control" required>
+                                                    </div>
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label">Supplier</label>
+                                                        <input type="text" name="supplier" value="{{ p.supplier or '' }}" maxlength="100" class="form-control" placeholder="Optional">
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Note <span class="text-muted">(optional)</span></label>
+                                                    <textarea name="note" maxlength="255" class="form-control" rows="3" placeholder="e.g., New delivery from supplier"></textarea>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-boxes-stacked me-1"></i> Restock</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="modal fade" id="adjustStockModal{{ p.id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form action="{{ url_for('adjust_stock', product_id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <div class="modal-header"><h5 class="modal-title">Adjust stock: {{ p.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <div class="modal-body text-start">
+                                                <p class="text-muted small">Current stock: <strong>{{ p.stock }} {{ p.stock_unit or 'units' }}</strong></p>
+                                                <div class="row g-2"><div class="col-5"><label class="form-label">Action</label><select name="adjustment_type" class="form-select"><option value="add">Add</option><option value="remove">Remove</option><option value="set">Set total</option></select></div><div class="col-7"><label class="form-label">Quantity</label><input type="number" step="0.01" min="0" name="quantity" class="form-control" required></div></div>
+                                                <div class="mt-3"><label class="form-label">Reason</label><select name="reason" class="form-select" required><option value="">Choose a reason</option><option>Restock</option><option>Damaged</option><option>Expired</option><option>Lost</option><option>Stock count correction</option><option>Other</option></select></div>
+                                                <div class="mt-3"><label class="form-label">Note <span class="text-muted">(optional)</span></label><input name="note" maxlength="255" class="form-control" placeholder="e.g., broken during delivery"></div>
+                                            </div>
+                                            <div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary btn-sm">Save adjustment</button></div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Edit Modal -->
+                            <div class="modal fade" id="editProductModal{{ p.id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form action="{{ url_for('edit_product', product_id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Edit Product: {{ p.name }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body text-start">
+                                                <div class="mb-3">
+                                                    <label class="form-label">Product Name</label>
+                                                    <input type="text" name="name" value="{{ p.name }}" class="form-control" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Category</label>
+                                                    <select name="category" class="form-select" required>
+                                                        {% for c in categories %}
+                                                        <option value="{{ c }}" {% if p.category == c %}selected{% endif %}>{{ c }}</option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Price ($)</label>
+                                                    <input type="number" step="0.01" name="price" value="{{ p.price }}" class="form-control" required>
+                                                </div>
+                                                <div class="row g-2">
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label">Cost Price ($)</label>
+                                                        <input type="number" step="0.01" min="0" name="cost_price" value="{{ p.cost_price }}" class="form-control" required>
+                                                    </div>
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label">Low-stock level</label>
+                                                        <input type="number" step="0.01" min="0" name="min_stock" value="{{ p.min_stock }}" class="form-control" required>
+                                                    </div>
+                                                </div>
+                                                <div class="row g-2">
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label">SKU / Barcode</label>
+                                                        <input type="text" name="sku" value="{{ p.sku or '' }}" class="form-control">
+                                                    </div>
+                                                    <div class="col-md-6 mb-3">
+                                                        <label class="form-label">Shelf Location</label>
+                                                        <input type="text" name="shelf_location" value="{{ p.shelf_location or '' }}" class="form-control">
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Supplier</label>
+                                                    <input type="text" name="supplier" value="{{ p.supplier or '' }}" class="form-control">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Expiration Date (Optional)</label>
+                                                    <input type="date" name="expiration_date" value="{{ p.expiration_date.strftime('%Y-%m-%d') if p.expiration_date else '' }}" class="form-control">
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="{{ 9 if role == 'staff' else 7 }}" class="text-center py-5">
+                            <i class="fa-solid fa-box-open fa-2x text-muted mb-3 d-block"></i>
+                            <strong>No products found</strong>
+                            <p class="text-muted mb-0">Try another search or add your first product.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ url_for('add_category') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Section / Category</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-start">
+                    <div class="mb-3">
+                        <label class="form-label">Section Name</label>
+                        <input type="text" name="category_name" class="form-control" placeholder="e.g., Hardware, Plumbing" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-info btn-sm">Save Section</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ url_for('add_product') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Product Name</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select" required>
+                            {% for c in categories %}
+                            <option value="{{ c }}">{{ c }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                            <label class="form-label">Initial Stock</label>
+                            <input type="text" name="stock" value="10" class="form-control" placeholder="e.g., 10 dozen, 5 boxes, 2 kg" required>
+                            <div class="form-text">Enter an amount with an optional unit, for example 10 dozen, 5 boxes, or 2 kg.</div>
+                    </div>
+                        <div class="mb-3">
+                            <label class="form-label">Price ($)</label>
+                            <input type="number" step="0.01" name="price" min="0" value="0.00" class="form-control" required>
+                        </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Cost Price ($)</label>
+                            <input type="number" step="0.01" name="cost_price" min="0" value="0.00" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Low-stock level</label>
+                            <input type="number" step="0.01" name="min_stock" min="0" value="0" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SKU / Barcode</label>
+                            <input type="text" name="sku" class="form-control" placeholder="Optional">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Shelf Location</label>
+                            <input type="text" name="shelf_location" class="form-control" placeholder="Optional">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Supplier</label>
+                        <input type="text" name="supplier" class="form-control" placeholder="Optional">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Expiration Date (Optional)</label>
+                        <input type="date" name="expiration_date" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success btn-sm">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Category Modal -->
+<div class="modal fade" id="deleteCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger">
+                <h5 class="modal-title text-white">Delete Section</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Are you sure you want to delete the section <strong id="categoryToDelete"></strong>?</p>
+                <div class="alert alert-info">
+                    <i class="fa-solid fa-circle-info me-2"></i>
+                    <strong>What happens:</strong> All products in this section will be moved to "Uncategorized". No products will be deleted.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" id="deleteCategoryForm" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Delete Section</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function toggleTheme() {
+        let html = document.documentElement;
+        let currentTheme = html.getAttribute('data-bs-theme');
+        let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+    }
+
+    function setCategoryToDelete(categoryName) {
+        document.getElementById('categoryToDelete').textContent = categoryName;
+        document.getElementById('deleteCategoryForm').action = `/delete_category/${encodeURIComponent(categoryName)}`;
+    }
+
+    function liveSearch() {
+        let input = document.getElementById('searchInput').value.toLowerCase().trim();
+        let tableRows = document.querySelectorAll('.table tbody tr');
+
+        tableRows.forEach(row => {
+            if (row.cells.length <= 1) return; 
+            let productName = row.cells[0].textContent.toLowerCase();
+            let categoryName = row.cells[1].textContent.toLowerCase();
+
+            if (input === '' || productName.includes(input) || categoryName.includes(input)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+
+    document.querySelectorAll('.payment-select').forEach(select => {
+        select.addEventListener('change', function() {
+            let productId = this.getAttribute('data-id');
+            let transferBox = document.getElementById('transfer-box-' + productId);
+            if (this.value === 'Transfer') {
+                transferBox.style.display = 'block';
+            } else {
+                transferBox.style.display = 'none';
+            }
+        });
+    });
+
+    document.querySelectorAll('.sale-form').forEach(form => {
+        form.addEventListener('submit', function(event) {
+            if (!confirm('Confirm this sale?')) {
+                event.preventDefault();
+                return;
+            }
+            const button = form.querySelector('.sell-button');
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        });
+    });
+</script>
+</body>
+</html>

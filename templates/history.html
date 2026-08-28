@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ShopPro - History Log</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+    </script>
+</head>
+<body>
+
+<!-- Macro definitions placed at the top so they are available immediately -->
+{% macro render_table(logs) %}
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>#ID</th>
+                <th>Action / Event</th>
+                <th>User</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for h in logs %}
+            <tr>
+                <td>{{ h.id }}</td>
+                <td><strong>{{ h.action }}</strong></td>
+                <td>{{ h.username }}</td>
+                <td><small>{{ h.timestamp.strftime('%Y-%m-%d %H:%M') }}</small></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" class="text-center text-muted">No activity records found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% macro render_filtered_table(logs, keywords) %}
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>#ID</th>
+                <th>Action / Event</th>
+                <th>User</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% set count = namespace(value=0) %}
+            {% for h in logs %}
+                {% set action_lower = h.action | lower %}
+                {% set match = namespace(found=false) %}
+                {% for kw in keywords %}
+                    {% if kw in action_lower %}
+                        {% set match.found = true %}
+                    {% endif %}
+                {% endfor %}
+                {% if match.found %}
+                    {% set count.value = count.value + 1 %}
+                    <tr>
+                        <td>{{ h.id }}</td>
+                        <td><strong>{{ h.action }}</strong></td>
+                        <td>{{ h.username }}</td>
+                        <td><small>{{ h.timestamp.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                    </tr>
+                {% endif %}
+            {% endfor %}
+            {% if count.value == 0 %}
+            <tr>
+                <td colspan="4" class="text-center text-muted">No matching records found in this category.</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+<div class="wrapper">
+    <!-- Sidebar -->
+    {% include '_sidebar.html' %}
+
+    <!-- Main Content Area -->
+    <div id="content" class="p-4 w-100">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Activity History Log</h2>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+                <span class="badge bg-primary text-uppercase">{{ role }}: {{ username }}</span>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Export Controls Card -->
+        <div class="card p-3 shadow-sm mb-4 bg-body-tertiary">
+            <h5 class="mb-3 text-secondary"><i class="fa-solid fa-download me-2"></i>Export History Reports</h5>
+            <form id="exportForm" class="row g-3 align-items-end" onsubmit="handleExport(event)">
+                <div class="col-md-4">
+                    <label for="exportType" class="form-label">Log Category</label>
+                    <select id="exportType" class="form-select">
+                        <option value="all">All Activity</option>
+                        <option value="sales">Sales & Returns</option>
+                        <option value="inventory">Inventory</option>
+                        <option value="expenses">Expenses</option>
+                        <option value="actions">System Actions</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="exportTimeframe" class="form-label">Timeframe</label>
+                    <select id="exportTimeframe" class="form-select">
+                        <option value="weekly">Past Week</option>
+                        <option value="monthly">Past Month</option>
+                        <option value="yearly">Past Year</option>
+                        <option value="all">All Time</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-success"><i class="fa-solid fa-file-csv me-2"></i> Download CSV</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Sub-Tabs Navigation -->
+        <ul class="nav nav-tabs mb-3" id="historyTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="all-tab" data-bs-toggle="tab" data-bs-target="#all-pane" type="button" role="tab">All Activity</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales-pane" type="button" role="tab">Sales</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#inventory-pane" type="button" role="tab">Inventory</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="expenses-tab" data-bs-toggle="tab" data-bs-target="#expenses-pane" type="button" role="tab">Expenses</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="actions-tab" data-bs-toggle="tab" data-bs-target="#actions-pane" type="button" role="tab">Actions / System</button>
+            </li>
+        </ul>
+
+        <!-- Tab Contents -->
+        <div class="tab-content" id="historyTabContent">
+            
+            <!-- All Activity Pane -->
+            <div class="tab-pane fade show active" id="all-pane" role="tabpanel">
+                <div class="card p-3 shadow-sm">
+                    <h4 class="mb-3 text-secondary"><i class="fa-solid fa-list-check me-2"></i>All System Records</h4>
+                    {{ render_table(history_logs) }}
+                </div>
+            </div>
+
+            <!-- Sales Pane -->
+            <div class="tab-pane fade" id="sales-pane" role="tabpanel">
+                <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                    <div><h4 class="mb-1 text-secondary"><i class="fa-solid fa-cart-shopping me-2"></i>Sales by Section</h4><p class="text-muted small mb-0">Each section keeps its own sales list.</p></div>
+                    <span class="badge bg-secondary">{{ sales_by_category|length }} section{{ '' if sales_by_category|length == 1 else 's' }}</span>
+                </div>
+                <div class="section-sales-grid">
+                    {% for section, sales in sales_by_category.items() %}
+                    <section class="card p-3 shadow-sm section-sales-card">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-3"><h5 class="mb-0"><i class="fa-solid fa-folder-open text-primary me-2"></i>{{ section }}</h5><span class="badge bg-primary rounded-pill">{{ sales|length }}</span></div>
+                        <div class="section-sales-list">
+                            {% for sale in sales %}
+                            <div class="section-sale-row">
+                                <div><strong>{{ sale.product_name }}</strong><small>{{ '%.2f'|format(sale.quantity) }} sold{% if sale.returned_quantity %} · {{ '%.2f'|format(sale.returned_quantity) }} returned{% endif %}</small></div>
+                                <div class="text-end"><strong>${{ '%.2f'|format(sale.total_price) }}</strong><small>{{ sale.timestamp.strftime('%b %d, %H:%M') }}</small></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% else %}
+                    <div class="card p-4 shadow-sm text-center text-muted">No sales have been recorded yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Inventory Pane -->
+            <div class="tab-pane fade" id="inventory-pane" role="tabpanel">
+                <div class="card p-3 shadow-sm">
+                    <h4 class="mb-3 text-secondary"><i class="fa-solid fa-box me-2"></i>Inventory Records</h4>
+                    {{ render_filtered_table(history_logs, ['product', 'stock', 'inventory', 'added', 'deleted', 'restocked', 'adjusted', 'section']) }}
+                </div>
+            </div>
+
+            <!-- Expenses Pane -->
+            <div class="tab-pane fade" id="expenses-pane" role="tabpanel">
+                <div class="card p-3 shadow-sm">
+                    <h4 class="mb-3 text-secondary"><i class="fa-solid fa-wallet me-2"></i>Expense Records</h4>
+                    {{ render_filtered_table(history_logs, ['expense', 'rent', 'bill']) }}
+                </div>
+            </div>
+
+            <!-- Actions Pane -->
+            <div class="tab-pane fade" id="actions-pane" role="tabpanel">
+                <div class="card p-3 shadow-sm">
+                    <h4 class="mb-3 text-secondary"><i class="fa-solid fa-gears me-2"></i>System & Category Actions</h4>
+                    {{ render_filtered_table(history_logs, ['section', 'category', 'settings', 'user', 'logged in', 'logged out']) }}
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function toggleTheme() {
+        let html = document.documentElement;
+        let currentTheme = html.getAttribute('data-bs-theme');
+        let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+    }
+
+    function handleExport(event) {
+        event.preventDefault();
+        const logType = document.getElementById('exportType').value;
+        const timeframe = document.getElementById('exportTimeframe').value;
+        window.location.href = `/export_history/${logType}/${timeframe}`;
+    }
+</script>
+</body>
+</html>

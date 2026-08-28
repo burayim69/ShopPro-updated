@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ShopPro - Reports</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+</head>
+<body>
+<div class="wrapper">
+    {% include '_sidebar.html' %}
+    <main id="content" class="p-4 w-100">
+        <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
+            <div><h2 class="mb-1">Business Reports</h2><p class="text-muted mb-0">{{ start_date }} to {{ end_date }}</p></div>
+            <div class="d-flex align-items-center gap-2">
+                <form method="GET" class="d-flex gap-2">
+                    <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
+                        {% for days in ['7', '30', '90', '365'] %}<option value="{{ days }}" {% if period_days == days %}selected{% endif %}>Last {{ days }} days</option>{% endfor %}
+                    </select>
+                </form>
+                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+            </div>
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3"><div class="card p-3 shadow-sm border-start border-primary border-4 h-100"><small class="text-muted">Revenue</small><h3>${{ '%.2f'|format(revenue) }}</h3><small>{{ transaction_count }} transactions</small></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="card p-3 shadow-sm border-start border-danger border-4 h-100"><small class="text-muted">Expenses</small><h3 class="text-danger">${{ '%.2f'|format(expenses_total) }}</h3><small>Paid expenses</small></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="card p-3 shadow-sm border-start border-success border-4 h-100"><small class="text-muted">Net profit</small><h3 class="text-success">${{ '%.2f'|format(net_profit) }}</h3><small>After ${{ '%.2f'|format(cogs) }} stock cost</small></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="card p-3 shadow-sm border-start border-warning border-4 h-100"><small class="text-muted">Net units sold</small><h3>{{ '%.2f'|format(units_sold) }}</h3><small>${{ '%.2f'|format(refunds) }} returned</small></div></div>
+        </div>
+        <div class="row g-4 mb-4">
+            <div class="col-lg-8"><div class="card p-3 shadow-sm h-100"><h5>Revenue over time</h5><canvas id="revenueChart" height="120"></canvas></div></div>
+            <div class="col-lg-4"><div class="card p-3 shadow-sm h-100"><h5>Sales by payment method</h5>{% for method, amount in payment_totals.items() %}<div class="d-flex justify-content-between border-bottom py-2"><span>{{ method }}</span><strong>${{ '%.2f'|format(amount) }}</strong></div>{% else %}<p class="text-muted mb-0">No sales in this period.</p>{% endfor %}</div></div>
+        </div>
+
+        <!-- Sales by Category Section -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6"><div class="card p-3 shadow-sm h-100"><h5>Sales by Category</h5><canvas id="categoryChart" height="120"></canvas></div></div>
+            <div class="col-lg-6"><div class="card p-3 shadow-sm h-100"><h5>Category Revenue Breakdown</h5><div id="categoryBreakdown"></div></div></div>
+        </div>
+        <div class="card p-3 shadow-sm"><h5 class="mb-3">Top-selling products</h5><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>#</th><th>Product</th><th class="text-end">Revenue</th></tr></thead><tbody>{% for product, amount in top_products %}<tr><td>{{ loop.index }}</td><td><strong>{{ product }}</strong></td><td class="text-end">${{ '%.2f'|format(amount) }}</td></tr>{% else %}<tr><td colspan="3" class="text-center text-muted py-4">No sales in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+
+        <!-- Price History Tracker Section -->
+        <div class="card p-4 shadow-sm mt-4">
+            <h5 class="mb-4">Price History Tracker</h5>
+            
+            <!-- Product Selector -->
+            <div class="row mb-4">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label"><strong>Select Product</strong></label>
+                    <input type="text" id="productSearch" class="form-control" placeholder="Search by product name...">
+                    <div id="productList" class="list-group mt-2" style="max-height: 300px; overflow-y: auto; display: none;">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Time Range Selector -->
+                <div class="col-md-6 mb-3">
+                    <label class="form-label"><strong>Time Range</strong></label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="timeRange" id="range1m" value="30" checked>
+                        <label class="btn btn-outline-primary" for="range1m">1 Month</label>
+
+                        <input type="radio" class="btn-check" name="timeRange" id="range3m" value="90">
+                        <label class="btn btn-outline-primary" for="range3m">3 Months</label>
+
+                        <input type="radio" class="btn-check" name="timeRange" id="range6m" value="180">
+                        <label class="btn btn-outline-primary" for="range6m">6 Months</label>
+
+                        <input type="radio" class="btn-check" name="timeRange" id="rangeAll" value="0">
+                        <label class="btn btn-outline-primary" for="rangeAll">All Time</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Container -->
+            <div id="chartContainer" style="display: none;" class="mb-4">
+                <div class="mb-3">
+                    <h6 id="chartTitle"></h6>
+                    <small class="text-muted" id="currentPrice"></small>
+                </div>
+                <canvas id="priceHistoryChart" height="100"></canvas>
+            </div>
+
+            <!-- No Data Message -->
+            <div id="noDataMessage" class="alert alert-info text-center" style="display: none;">
+                <i class="fa-solid fa-info-circle me-2"></i> Select a product and choose a time range to view price history
+            </div>
+
+            <!-- Price Change Table -->
+            <div id="tableContainer" style="display: none;" class="table-responsive mt-4">
+                <h6 class="mb-3">Price Changes</h6>
+                <table class="table table-hover table-sm">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Old Price</th>
+                            <th>New Price</th>
+                            <th>Change %</th>
+                            <th>Changed By</th>
+                        </tr>
+                    </thead>
+                    <tbody id="priceChangeTable">
+                        <!-- Populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+<script>
+function toggleTheme() {
+  const h = document.documentElement;
+  const t = h.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+  h.setAttribute('data-bs-theme', t);
+  localStorage.setItem('theme', t);
+}
+
+const chartLabels = JSON.parse('{{ chart_labels|tojson|safe }}');
+const chartValues = JSON.parse('{{ chart_values|tojson|safe }}');
+const categoryLabels = JSON.parse('{{ category_labels|tojson|safe }}') || [];
+const categoryValues = JSON.parse('{{ category_values|tojson|safe }}') || [];
+const categoryTotals = JSON.parse('{{ category_totals|tojson|safe }}') || {};
+
+new Chart(document.getElementById('revenueChart'), {
+  type: 'line',
+  data: {
+    labels: chartLabels,
+    datasets: [{
+      label: 'Revenue ($)',
+      data: chartValues,
+      borderColor: '#0d6efd',
+      backgroundColor: 'rgba(13,110,253,.12)',
+      fill: true,
+      tension: 0.3
+    }]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      y: { beginAtZero: true }
+    }
+  }
+});
+
+// Sales by Category Chart - Only show if data exists
+if (categoryLabels.length > 0) {
+  new Chart(document.getElementById('categoryChart'), {
+    type: 'doughnut',
+    data: {
+      labels: categoryLabels,
+      datasets: [{
+        data: categoryValues,
+        backgroundColor: [
+          '#0d6efd',
+          '#198754',
+          '#ffc107',
+          '#dc3545',
+          '#17a2b8',
+          '#6f42c1',
+          '#fd7e14',
+          '#20c997'
+        ],
+        borderColor: '#fff',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {
+          position: 'bottom'
+        }
+      }
+    }
+  });
+
+  // Category Breakdown List
+  const breakdownHtml = Object.entries(categoryTotals)
+    .sort((a, b) => b[1] - a[1])
+    .map(([category, amount]) => `
+      <div class="d-flex justify-content-between border-bottom py-2">
+        <span>${category}</span>
+        <strong>$${amount.toFixed(2)}</strong>
+      </div>
+    `).join('');
+  document.getElementById('categoryBreakdown').innerHTML = breakdownHtml;
+} else {
+  document.querySelector('.col-lg-6:has(#categoryChart)').style.display = 'none';
+  document.querySelector('.col-lg-6:has(#categoryBreakdown)').style.display = 'none';
+}
+
+// Price History Tracker
+let selectedProductId = null;
+let priceHistoryChart = null;
+
+// Product search
+document.getElementById('productSearch').addEventListener('input', debounce(async function(e) {
+    const search = e.target.value.trim();
+    const list = document.getElementById('productList');
+    
+    if (search.length < 1) {
+        list.style.display = 'none';
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/products_list?search=${encodeURIComponent(search)}`);
+        const products = await response.json();
+        
+        list.innerHTML = products.map(p => `
+            <button type="button" class="list-group-item list-group-item-action text-start" onclick="selectProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')">
+                ${p.name}
+            </button>
+        `).join('');
+        
+        list.style.display = products.length > 0 ? 'block' : 'none';
+    } catch (error) {
+        console.error('Error fetching products:', error);
+    }
+}, 300));
+
+function selectProduct(productId, productName) {
+    selectedProductId = productId;
+    document.getElementById('productSearch').value = productName;
+    document.getElementById('productList').style.display = 'none';
+    loadPriceHistory();
+}
+
+// Time range selection
+document.querySelectorAll('input[name="timeRange"]').forEach(radio => {
+    radio.addEventListener('change', loadPriceHistory);
+});
+
+async function loadPriceHistory() {
+    if (!selectedProductId) return;
+    
+    const timeRange = document.querySelector('input[name="timeRange"]:checked').value;
+    
+    try {
+        const response = await fetch(`/api/price_history/${selectedProductId}?range=${timeRange}`);
+        const data = await response.json();
+        
+        // Hide no data message
+        document.getElementById('noDataMessage').style.display = 'none';
+        
+        if (data.chart_prices.length === 0) {
+            document.getElementById('chartContainer').style.display = 'none';
+            document.getElementById('tableContainer').style.display = 'none';
+            document.getElementById('noDataMessage').style.display = 'block';
+            return;
+        }
+        
+        // Update chart
+        document.getElementById('chartTitle').textContent = `${data.product_name} - Price Trend`;
+        document.getElementById('currentPrice').textContent = `Current Price: ${data.current_price}`;
+        
+        // Destroy old chart if exists
+        if (priceHistoryChart) {
+            priceHistoryChart.destroy();
+        }
+        
+        const ctx = document.getElementById('priceHistoryChart').getContext('2d');
+        priceHistoryChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.chart_labels,
+                datasets: [{
+                    label: 'Price ($)',
+                    data: data.chart_prices,
+                    borderColor: '#28a745',
+                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#28a745',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        ticks: {
+                            callback: function(value) {
+                                return '$' + value.toFixed(2);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        document.getElementById('chartContainer').style.display = 'block';
+        
+        // Update table
+        const tbody = document.getElementById('priceChangeTable');
+        tbody.innerHTML = data.table_data.map(row => `
+            <tr>
+                <td><small>${row.date}</small></td>
+                <td>${row.old_price}</td>
+                <td><strong>${row.new_price}</strong></td>
+                <td>${row.change_percent}</td>
+                <td><small>${row.changed_by}</small></td>
+            </tr>
+        `).join('');
+        
+        document.getElementById('tableContainer').style.display = 'block';
+        
+    } catch (error) {
+        console.error('Error loading price history:', error);
+        alert('Error loading price history. Please try again.');
+    }
+}
+
+// Debounce function
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+</script>
+</body>
+</html>

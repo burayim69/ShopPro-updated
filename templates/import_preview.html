@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ShopPro - Import Preview</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+    </script>
+</head>
+<body>
+
+<div class="wrapper">
+    <!-- Sidebar -->
+    {% include '_sidebar.html' %}
+
+    <!-- Main Content Area -->
+    <div id="content" class="p-4 w-100">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Import Preview</h2>
+                <p class="text-muted mb-0">Review your data before importing. Check for any errors below.</p>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+                <span class="badge bg-primary text-uppercase">{{ role }}: {{ username }}</span>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row">
+            <div class="col-md-10 offset-md-1">
+                
+                <!-- Summary -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="card shadow-sm">
+                            <div class="card-body">
+                                <h6 class="card-title">Import Summary</h6>
+                                <p class="mb-2"><strong>Total rows read:</strong> {{ summary.total_rows }}</p>
+                                <p class="mb-2"><strong>Valid rows:</strong> <span class="badge bg-success">{{ summary.valid_rows }}</span></p>
+                                <p class="mb-0"><strong>Skipped rows:</strong> 
+                                    {% if summary.skipped_rows > 0 %}
+                                        <span class="badge bg-warning">{{ summary.skipped_rows }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">0</span>
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card shadow-sm">
+                            <div class="card-body">
+                                <h6 class="card-title">Columns Detected</h6>
+                                <small>
+                                    <p class="mb-2"><strong>Name:</strong> {{ summary.columns_detected.name }}</p>
+                                    <p class="mb-2"><strong>Quantity:</strong> {{ summary.columns_detected.quantity }}</p>
+                                    <p class="mb-2"><strong>Price:</strong> {{ summary.columns_detected.price }}</p>
+                                    <p class="mb-2"><strong>Category:</strong> {{ summary.columns_detected.category }}</p>
+                                    <p class="mb-0"><strong>Other:</strong> SKU, Supplier, Unit</p>
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Errors (if any) -->
+                {% if parse_errors %}
+                <div class="alert alert-warning shadow-sm mb-4">
+                    <h6>⚠️ Rows with errors (will be skipped):</h6>
+                    <ul class="mb-0">
+                        {% for error in parse_errors[:10] %}
+                        <li><small>{{ error }}</small></li>
+                        {% endfor %}
+                        {% if parse_errors|length > 10 %}
+                        <li><small>... and {{ parse_errors|length - 10 }} more</small></li>
+                        {% endif %}
+                    </ul>
+                </div>
+                {% endif %}
+                
+                <!-- Data Preview Table -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">{{ summary.valid_rows }} Valid Products to Import</h6>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Quantity</th>
+                                    <th>Unit</th>
+                                    <th>Price</th>
+                                    <th>Category</th>
+                                    <th>SKU</th>
+                                    <th>Supplier</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in data[:50] %}
+                                <tr>
+                                    <td><strong>{{ item.name }}</strong></td>
+                                    <td>{{ item.quantity }}</td>
+                                    <td>{{ item.unit }}</td>
+                                    <td>
+                                        {% if item.price %}
+                                            ${{ "%.2f"|format(item.price) }}
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if item.category %}
+                                            {{ item.category }}
+                                        {% else %}
+                                            <span class="text-muted">Uncategorized</span>
+                                        {% endif %}
+                                    </td>
+                                    <td><small>{{ item.sku or "—" }}</small></td>
+                                    <td><small>{{ item.supplier or "—" }}</small></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if data|length > 50 %}
+                    <div class="card-footer text-muted">
+                        <small>Showing 50 of {{ data|length }} products</small>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Confirm/Cancel -->
+                <div class="mb-4">
+                    <form method="POST" action="{{ url_for('confirm_import_inventory') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {# temp file is tracked server-side via the signed session, not a client-supplied field #}
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fa-solid fa-check me-2"></i> Confirm Import ({{ summary.valid_rows }} products)
+                            </button>
+                            <a href="{{ url_for('import_inventory') }}" class="btn btn-secondary btn-lg">
+                                <i class="fa-solid fa-arrow-left me-2"></i> Back to Upload
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function toggleTheme() {
+        let html = document.documentElement;
+        let currentTheme = html.getAttribute('data-bs-theme');
+        let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+    }
+</script>
+</body>
+</html>
