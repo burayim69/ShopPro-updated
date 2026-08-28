@@ -35,18 +35,21 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-key-fallback')
 
 # --- Database configuration: PostgreSQL only, no SQLite fallback ---
+# --- Database configuration: PostgreSQL only, no SQLite fallback ---
 database_url = os.getenv("DATABASE_URL") or os.getenv("POSTGRESQL_URL")
 if not database_url:
-    raise RuntimeError(
-        "DATABASE_URL is not set. ShopPro requires PostgreSQL. "
-        "Set DATABASE_URL in your .env file for local development "
-        "(e.g. postgresql+psycopg2://user:password@localhost:5432/shoppro) "
-        "or in your Render/Railway environment variables for deployment."
-    )
+    raise RuntimeError("DATABASE_URL is not set in environment variables.")
+
+# Fix URL scheme for SQLAlchemy compatibility
 if database_url.startswith('postgres://'):
-    # Some providers (Render, Railway, Heroku) hand out the old-style
-    # 'postgres://' scheme, which SQLAlchemy's psycopg2 driver rejects.
-    database_url = 'postgresql+psycopg2://' + database_url[len('postgres://'):]
+    database_url = database_url.replace('postgres://', 'postgresql+psycopg2://', 1)
+elif database_url.startswith('postgresql://'):
+    database_url = database_url.replace('postgresql://', 'postgresql+psycopg2://', 1)
+
+if not database_url.startswith('postgresql'):
+    raise RuntimeError("DATABASE_URL must be a PostgreSQL connection string. SQLite is not supported.")
+
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 if not database_url.startswith('postgresql'):
     raise RuntimeError(
         "DATABASE_URL must be a PostgreSQL connection string "
