@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        const savedTheme = localStorage.getItem('shoppro-theme') || 'dark';
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
 </head>
@@ -16,7 +16,7 @@
 <!-- Macro definitions placed at the top so they are available immediately -->
 {% macro render_table(logs) %}
 <div class="table-responsive">
-    <table class="table table-hover align-middle">
+    <table class="table table-hover align-middle table-mobile-cards">
         <thead>
             <tr>
                 <th>#ID</th>
@@ -28,10 +28,10 @@
         <tbody>
             {% for h in logs %}
             <tr>
-                <td>{{ h.id }}</td>
-                <td><strong>{{ h.action }}</strong></td>
-                <td>{{ h.username }}</td>
-                <td><small>{{ h.timestamp.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                <td data-label="ID">{{ h.id }}</td>
+                <td data-label="Action"><strong>{{ h.action }}</strong></td>
+                <td data-label="User">{{ h.username }}</td>
+                <td data-label="Timestamp"><small>{{ h.timestamp.strftime('%Y-%m-%d %H:%M') }}</small></td>
             </tr>
             {% else %}
             <tr>
@@ -45,7 +45,7 @@
 
 {% macro render_filtered_table(logs, keywords) %}
 <div class="table-responsive">
-    <table class="table table-hover align-middle">
+    <table class="table table-hover align-middle table-mobile-cards">
         <thead>
             <tr>
                 <th>#ID</th>
@@ -67,10 +67,10 @@
                 {% if match.found %}
                     {% set count.value = count.value + 1 %}
                     <tr>
-                        <td>{{ h.id }}</td>
-                        <td><strong>{{ h.action }}</strong></td>
-                        <td>{{ h.username }}</td>
-                        <td><small>{{ h.timestamp.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                        <td data-label="ID">{{ h.id }}</td>
+                        <td data-label="Action"><strong>{{ h.action }}</strong></td>
+                        <td data-label="User">{{ h.username }}</td>
+                        <td data-label="Timestamp"><small>{{ h.timestamp.strftime('%Y-%m-%d %H:%M') }}</small></td>
                     </tr>
                 {% endif %}
             {% endfor %}
@@ -228,7 +228,7 @@
         let currentTheme = html.getAttribute('data-bs-theme');
         let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
+        localStorage.setItem('shoppro-theme', newTheme);
     }
 
     function handleExport(event) {

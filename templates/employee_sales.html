@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        const savedTheme = localStorage.getItem('shoppro-theme') || 'dark';
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
 </head>
@@ -106,7 +106,7 @@
         let currentTheme = html.getAttribute('data-bs-theme');
         let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
+        localStorage.setItem('shoppro-theme', newTheme);
     }
 
     // Sales Trend Chart
@@ -120,11 +120,11 @@
             datasets: [{
                 label: 'Sales Revenue ($)',
                 data: chartValues,
-                borderColor: '#0d6efd',
+                borderColor: '#c1652f',
                 backgroundColor: 'rgba(13, 110, 253, 0.1)',
                 fill: true,
                 tension: 0.3,
-                pointBackgroundColor: '#0d6efd',
+                pointBackgroundColor: '#c1652f',
                 pointBorderColor: '#fff',
                 pointBorderWidth: 2,
                 pointRadius: 5

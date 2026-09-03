@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        const savedTheme = localStorage.getItem('shoppro-theme') || 'dark';
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
 </head>
@@ -19,10 +19,10 @@
 
     <!-- Main Content Area -->
     <div id="content" class="p-4 w-100">
-        <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
             <h2>{{ 'Sales & Returns History' if role == 'staff' else 'My Sales' }}</h2>
-            <div class="d-flex align-items-center gap-3">
-                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button class="btn btn-outline-secondary btn-sm theme-toggle d-none d-md-inline-flex" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
                 <span class="badge bg-primary text-uppercase">{{ role }}: {{ username }}</span>
             </div>
         </div>
@@ -41,7 +41,8 @@
         <!-- Sales Table -->
         <div class="card p-3 shadow-sm mb-4">
             <h4 class="mb-3 text-primary"><i class="fa-solid fa-receipt me-2"></i> Sales Transactions</h4>
-            <table class="table table-hover align-middle">
+            <div class="table-responsive">
+            <table class="table table-hover align-middle table-mobile-cards">
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -63,19 +64,19 @@
                 <tbody>
                     {% for s in sales %}
                     <tr>
-                        <td>#{{ s.id }}</td>
-                        <td><strong>{{ s.product_name }}</strong><br><span class="badge text-bg-secondary section-badge">{{ s.category or 'Uncategorized' }}</span></td>
-                        <td>{{ s.quantity }}</td>
-                        <td>{% if s.returned_quantity %}{{ s.returned_quantity }}{% else %}—{% endif %}</td>
-                        <td>${{ "%.2f"|format(s.unit_price) }}</td>
-                        <td>${{ "%.2f"|format(s.discount) }}</td>
-                        <td><strong>${{ "%.2f"|format(s.total_price) }}</strong></td>
-                        <td>
+                        <td data-label="ID">#{{ s.id }}</td>
+                        <td data-label="Product"><strong>{{ s.product_name }}</strong><br><span class="badge text-bg-secondary section-badge">{{ s.category or 'Uncategorized' }}</span></td>
+                        <td data-label="Qty">{{ s.quantity }}</td>
+                        <td data-label="Returned">{% if s.returned_quantity %}{{ s.returned_quantity }}{% else %}—{% endif %}</td>
+                        <td data-label="Unit Price">${{ "%.2f"|format(s.unit_price) }}</td>
+                        <td data-label="Discount">${{ "%.2f"|format(s.discount) }}</td>
+                        <td data-label="Total"><strong>${{ "%.2f"|format(s.total_price) }}</strong></td>
+                        <td data-label="Method">
                             <span class="badge {% if s.payment_method == 'Cash' %}bg-success{% elif s.payment_method == 'Card' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
                                 {{ s.payment_method }}
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Proof">
                             {% if s.receipt_image %}
                                 <a href="{{ url_for('static', filename='uploads/' + s.receipt_image) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                     <i class="fa-solid fa-image"></i> View
@@ -84,10 +85,10 @@
                                 <span class="text-muted small">N/A</span>
                             {% endif %}
                         </td>
-                        <td>{{ s.sold_by }}</td>
-                        <td>{{ s.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td data-label="Sold By">{{ s.sold_by }}</td>
+                        <td data-label="Date">{{ s.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
                         {% if role == 'staff' %}
-                        <td>
+                        <td data-label="Action">
                             <a class="btn btn-outline-primary btn-sm mb-1" href="{{ url_for('receipt', sale_id=s.id) }}"><i class="fa-solid fa-receipt"></i> Receipt</a>
                             {% if s.quantity > s.returned_quantity %}
                             <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#refundModal{{ s.id }}">
@@ -139,12 +140,14 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
 
         <!-- Returns History Table -->
         <div class="card p-3 shadow-sm">
             <h4 class="mb-3 text-danger"><i class="fa-solid fa-rotate-left me-2"></i> Returns & Refunds Log</h4>
-            <table class="table table-hover align-middle">
+            <div class="table-responsive">
+            <table class="table table-hover align-middle table-mobile-cards">
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -159,13 +162,13 @@
                 <tbody>
                     {% for r in returns %}
                     <tr>
-                        <td>#{{ r.id }}</td>
-                        <td><strong>{{ r.product_name }}</strong><br><span class="badge text-bg-secondary section-badge">{{ return_sections.get(r.id, 'Uncategorized') }}</span></td>
-                        <td>{{ r.quantity }}</td>
-                        <td class="text-danger">-${{ "%.2f"|format(r.refund_amount) }}</td>
-                        <td><span class="badge bg-secondary">{{ r.reason }}</span></td>
-                        <td>{{ r.processed_by }}</td>
-                        <td>{{ r.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td data-label="ID">#{{ r.id }}</td>
+                        <td data-label="Product"><strong>{{ r.product_name }}</strong><br><span class="badge text-bg-secondary section-badge">{{ return_sections.get(r.id, 'Uncategorized') }}</span></td>
+                        <td data-label="Returned Qty">{{ r.quantity }}</td>
+                        <td data-label="Refund Amount" class="text-danger">-${{ "%.2f"|format(r.refund_amount) }}</td>
+                        <td data-label="Reason"><span class="badge bg-secondary">{{ r.reason }}</span></td>
+                        <td data-label="Processed By">{{ r.processed_by }}</td>
+                        <td data-label="Date">{{ r.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
                     </tr>
                     {% else %}
                     <tr>
@@ -174,6 +177,7 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
 
     </div>
@@ -186,7 +190,7 @@
         let currentTheme = html.getAttribute('data-bs-theme');
         let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
+        localStorage.setItem('shoppro-theme', newTheme);
     }
 </script>
 </body>

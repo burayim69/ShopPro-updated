@@ -1,7 +1,22 @@
 <!-- Canonical sidebar. Included by every page so nav links, order, and
      active-state logic live in exactly one place. -->
+
+<!-- Mobile-only top bar: brand + hamburger toggle for the off-canvas drawer below -->
+<header class="mobile-topbar d-md-none">
+    <button type="button" class="mobile-nav-toggle" onclick="toggleSidebar()" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+        <i class="fa-solid fa-bars"></i>
+    </button>
+    <span class="mobile-topbar-brand"><img src="{{ url_for('static', filename='shoppro-badge.svg') }}" alt=""> ShopPro</span>
+</header>
+
+<!-- Backdrop shown behind the drawer on mobile; tapping it closes the drawer -->
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
 <nav id="sidebar" class="bg-dark text-white p-3">
-    <h3 class="text-white mb-4 app-brand"><img src="{{ url_for('static', filename='shoppro-badge.svg') }}" alt=""> ShopPro</h3>
+    <div class="d-flex align-items-center justify-content-between mb-4 d-md-block">
+        <h3 class="text-white mb-0 mb-md-4 app-brand"><img src="{{ url_for('static', filename='shoppro-badge.svg') }}" alt=""> ShopPro</h3>
+        <button type="button" class="sidebar-close d-md-none" onclick="closeSidebar()" aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button>
+    </div>
     <ul class="nav flex-column gap-2">
         {% if role == 'staff' %}
         <li class="nav-item"><a href="{{ url_for('dashboard') }}" class="nav-link text-white {{ 'text-warning active' if request.endpoint == 'dashboard' }}"><i class="fa-solid fa-chart-line me-2"></i> Dashboard</a></li>
@@ -25,3 +40,45 @@
         {% endif %}
     </ul>
 </nav>
+
+<!-- Mobile-only bottom nav: the 3 things used every day, plus "More" for everything else -->
+<nav class="mobile-bottom-nav d-md-none">
+    {% if role == 'staff' %}
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}"><i class="fa-solid fa-chart-line"></i><span>Home</span></a>
+    <a href="{{ url_for('products') }}" class="{{ 'active' if request.endpoint == 'products' }}"><i class="fa-solid fa-box"></i><span>Products</span></a>
+    <a href="{{ url_for('sales_history') }}" class="{{ 'active' if request.endpoint == 'sales_history' }}"><i class="fa-solid fa-receipt"></i><span>Sales</span></a>
+    <button type="button" class="mobile-bottom-more" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i><span>More</span></button>
+    {% else %}
+    <a href="{{ url_for('employee_dashboard') }}" class="{{ 'active' if request.endpoint == 'employee_dashboard' }}"><i class="fa-solid fa-chart-line"></i><span>Home</span></a>
+    <a href="{{ url_for('products') }}" class="{{ 'active' if request.endpoint == 'products' }}"><i class="fa-solid fa-box"></i><span>Products</span></a>
+    <a href="{{ url_for('employee_my_sales') }}" class="{{ 'active' if request.endpoint == 'employee_my_sales' }}"><i class="fa-solid fa-receipt"></i><span>My Sales</span></a>
+    <button type="button" class="mobile-bottom-more" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i><span>More</span></button>
+    {% endif %}
+</nav>
+
+<script>
+    // Off-canvas drawer controls for the mobile sidebar. Desktop is unaffected
+    // (CSS only applies the drawer transform/backdrop below the md breakpoint).
+    function toggleSidebar() {
+        var sidebar = document.getElementById('sidebar');
+        if (sidebar.classList.contains('sidebar-open')) {
+            closeSidebar();
+        } else {
+            openSidebar();
+        }
+    }
+    function openSidebar() {
+        document.getElementById('sidebar').classList.add('sidebar-open');
+        document.getElementById('sidebarBackdrop').classList.add('show');
+        document.body.classList.add('sidebar-locked');
+        var toggle = document.querySelector('.mobile-nav-toggle');
+        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    }
+    function closeSidebar() {
+        document.getElementById('sidebar').classList.remove('sidebar-open');
+        document.getElementById('sidebarBackdrop').classList.remove('show');
+        document.body.classList.remove('sidebar-locked');
+        var toggle = document.querySelector('.mobile-nav-toggle');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    }
+</script>

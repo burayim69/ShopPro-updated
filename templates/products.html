@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        const savedTheme = localStorage.getItem('shoppro-theme') || 'dark';
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
 </head>
@@ -52,7 +52,7 @@
             </form>
 
             <div class="d-flex gap-2 align-items-center flex-wrap">
-                <div class="btn-group">
+                <div class="btn-group category-scroll">
                     <a href="{{ url_for('products') }}" class="btn btn-outline-secondary {% if not selected_category %}active{% endif %}">All</a>
                     {% for c in categories %}
                     <div class="btn-group" role="group">
@@ -71,7 +71,7 @@
                 <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
                     <i class="fa-solid fa-folder-plus me-1"></i> Add Section
                 </button>
-                <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                <button class="btn btn-success d-none d-md-inline-flex" data-bs-toggle="modal" data-bs-target="#addProductModal">
                     <i class="fa-solid fa-plus me-1"></i> Add Product
                 </button>
                 {% endif %}
@@ -85,7 +85,7 @@
                 <span class="text-muted small">{{ products|length }} item{{ '' if products|length == 1 else 's' }}</span>
             </div>
             <div class="table-responsive">
-            <table class="table table-hover align-middle inventory-table">
+            <table class="table table-hover align-middle inventory-table table-mobile-cards">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -104,26 +104,26 @@
                 <tbody>
                     {% for p in products %}
                     <tr>
-                        <td><strong>{{ p.name }}</strong>{% if role == 'staff' %}<br><small class="text-muted">{{ p.supplier or 'No supplier' }}</small>{% endif %}</td>
-                        <td><span class="badge bg-secondary">{{ p.category }}</span></td>
+                        <td data-label="Name"><strong>{{ p.name }}</strong>{% if role == 'staff' %}<br><small class="text-muted">{{ p.supplier or 'No supplier' }}</small>{% endif %}</td>
+                        <td data-label="Category"><span class="badge bg-secondary">{{ p.category }}</span></td>
                         {% if role == 'staff' %}
-                        <td><small>{{ p.sku or '—' }}<br>{{ p.shelf_location or '—' }}</small></td>
+                        <td data-label="SKU / Location"><small>{{ p.sku or '—' }}<br>{{ p.shelf_location or '—' }}</small></td>
                         {% endif %}
-                        <td>{{ p.original_stock }} {{ p.stock_unit or 'units' }}</td>
-                        <td>
+                        <td data-label="Orig. Stock">{{ p.original_stock }} {{ p.stock_unit or 'units' }}</td>
+                        <td data-label="Curr. Stock">
                             <span class="badge {% if p.stock <= p.min_stock %}bg-danger{% else %}bg-success{% endif %}">
                                 {{ p.stock }} {{ p.stock_unit or 'units' }}
                             </span>
                         </td>
-                        <td>${{ "%.2f"|format(p.price) }}{% if role == 'staff' %}<br><small class="text-muted">cost ${{ "%.2f"|format(p.cost_price) }}</small>{% endif %}</td>
-                        <td>
+                        <td data-label="Price">${{ "%.2f"|format(p.price) }}{% if role == 'staff' %}<br><small class="text-muted">cost ${{ "%.2f"|format(p.cost_price) }}</small>{% endif %}</td>
+                        <td data-label="Expiration">
                             {% if p.expiration_date %}
                                 {{ p.expiration_date.strftime('%Y-%m-%d') }}
                             {% else %}
                                 <span class="text-muted">N/A</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Sell">
                             <form action="{{ url_for('sell_product', product_id=p.id) }}" method="POST" enctype="multipart/form-data" class="d-flex flex-column gap-2 sale-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="sale_token" value="{{ sale_token }}">
                                 <div class="d-flex gap-1 align-items-center">
@@ -143,7 +143,7 @@
                             </form>
                         </td>
                         {% if role == 'staff' %}
-                        <td>
+                        <td data-label="Actions">
                             <div class="d-flex gap-1">
                                 <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#adjustStockModal{{ p.id }}" title="Adjust stock">
                                     <i class="fa-solid fa-sliders"></i>
@@ -298,6 +298,13 @@
     </div>
 </div>
 
+{% if role == 'staff' %}
+<!-- Mobile-only floating "Add Product" button; desktop keeps the button up top -->
+<button type="button" class="mobile-fab d-md-none" data-bs-toggle="modal" data-bs-target="#addProductModal" aria-label="Add product">
+    <i class="fa-solid fa-plus"></i>
+</button>
+{% endif %}
+
 <!-- Add Category Modal -->
 <div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -424,7 +431,7 @@
         let currentTheme = html.getAttribute('data-bs-theme');
         let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
+        localStorage.setItem('shoppro-theme', newTheme);
     }
 
     function setCategoryToDelete(categoryName) {

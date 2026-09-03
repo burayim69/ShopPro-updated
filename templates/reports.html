@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+    <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('shoppro-theme') || 'dark');</script>
 </head>
 <body>
 <div class="wrapper">
@@ -38,7 +38,7 @@
 
         <!-- Sales by Category Section -->
         <div class="row g-4 mb-4">
-            <div class="col-lg-6"><div class="card p-3 shadow-sm h-100"><h5>Sales by Category</h5><canvas id="categoryChart" height="120"></canvas></div></div>
+            <div class="col-lg-6"><div class="card p-3 shadow-sm h-100 reports-category-card"><h5>Sales by Category</h5><canvas id="categoryChart" class="reports-category-chart" height="22"></canvas></div></div>
             <div class="col-lg-6"><div class="card p-3 shadow-sm h-100"><h5>Category Revenue Breakdown</h5><div id="categoryBreakdown"></div></div></div>
         </div>
         <div class="card p-3 shadow-sm"><h5 class="mb-3">Top-selling products</h5><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>#</th><th>Product</th><th class="text-end">Revenue</th></tr></thead><tbody>{% for product, amount in top_products %}<tr><td>{{ loop.index }}</td><td><strong>{{ product }}</strong></td><td class="text-end">${{ '%.2f'|format(amount) }}</td></tr>{% else %}<tr><td colspan="3" class="text-center text-muted py-4">No sales in this period.</td></tr>{% endfor %}</tbody></table></div></div>
@@ -116,7 +116,7 @@ function toggleTheme() {
   const h = document.documentElement;
   const t = h.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
   h.setAttribute('data-bs-theme', t);
-  localStorage.setItem('theme', t);
+    localStorage.setItem('shoppro-theme', t);
 }
 
 const chartLabels = JSON.parse('{{ chart_labels|tojson|safe }}');
@@ -132,7 +132,7 @@ new Chart(document.getElementById('revenueChart'), {
     datasets: [{
       label: 'Revenue ($)',
       data: chartValues,
-      borderColor: '#0d6efd',
+      borderColor: '#c1652f',
       backgroundColor: 'rgba(13,110,253,.12)',
       fill: true,
       tension: 0.3
@@ -155,7 +155,7 @@ if (categoryLabels.length > 0) {
       datasets: [{
         data: categoryValues,
         backgroundColor: [
-          '#0d6efd',
+          '#c1652f',
           '#198754',
           '#ffc107',
           '#dc3545',

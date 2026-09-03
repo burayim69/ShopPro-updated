@@ -8,22 +8,22 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
-            --bg-body: #F4F5FB;
+            --bg-body: #FAF7F2;
             --bg-surface: #FFFFFF;
-            --accent-primary: #5243ED;
-            --accent-hover: #4032C9;
-            --text-primary: #121217;
-            --text-secondary: #606078;
-            --border-color: #E2E4ED;
+            --accent-primary: #C1652F;
+            --accent-hover: #A1521F;
+            --text-primary: #3A332E;
+            --text-secondary: #8A7F74;
+            --border-color: #EADFD2;
             --radius-lg: 16px;
         }
 
         [data-bs-theme="dark"] {
-            --bg-body: #0E0D14;
-            --bg-surface: #181724;
-            --text-primary: #F0F0F6;
-            --text-secondary: #9090A8;
-            --border-color: #2E2D42;
+            --bg-body: #1C1815;
+            --bg-surface: #221C17;
+            --text-primary: #ECE6DE;
+            --text-secondary: #B3A79A;
+            --border-color: #3A322A;
         }
 
         body {
@@ -70,7 +70,7 @@
 
         .btn-check:checked + .role-choice {
             border-color: var(--accent-primary);
-            background: rgba(82, 67, 237, 0.1);
+            background: rgba(193, 101, 47, 0.1);
             color: var(--accent-primary);
         }
 
@@ -165,9 +165,9 @@
             const html = document.documentElement;
             const theme = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-bs-theme', theme);
-            localStorage.setItem('theme', theme);
+            localStorage.setItem('shoppro-theme', theme);
         }
-        document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');
+        document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('shoppro-theme') || 'dark');
     </script>
 </body>
 </html>

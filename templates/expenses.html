@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        const savedTheme = localStorage.getItem('shoppro-theme') || 'dark';
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
 </head>
@@ -19,9 +19,9 @@
 
     <!-- Main Content Area -->
     <div id="content" class="p-4 w-100">
-        <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
             <h2>Expense Management</h2>
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
                 <!-- NEW: Log Rent Button -->
                 <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addRentModal">
                     <i class="fa-solid fa-house-chimney me-1"></i> Log Rent
@@ -29,7 +29,7 @@
                 <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
                     <i class="fa-solid fa-plus me-1"></i> Add Expense
                 </button>
-                <button class="btn btn-outline-secondary btn-sm theme-toggle" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
+                <button class="btn btn-outline-secondary btn-sm theme-toggle d-none d-md-inline-flex" onclick="toggleTheme()" title="Switch theme"><i class="fa-solid fa-moon"></i><span>Theme</span></button>
                 <span class="badge bg-primary text-uppercase">{{ role }}: {{ username }}</span>
             </div>
         </div>
@@ -49,7 +49,7 @@
         <div class="card p-3 shadow-sm">
             <h4 class="mb-3 text-secondary"><i class="fa-solid fa-wallet me-2"></i>Recorded Expenses & Bills</h4>
             <div class="table-responsive">
-                <table class="table table-hover align-middle">
+                <table class="table table-hover align-middle table-mobile-cards">
                     <thead>
                         <tr>
                             <th>#ID</th>
@@ -65,18 +65,18 @@
                     <tbody>
                         {% for e in expenses %}
                         <tr>
-                            <td>{{ e.id }}</td>
-                            <td><strong>{{ e.title }}</strong></td>
-                            <td><span class="text-danger">${{ "%.2f"|format(e.amount) }}</span></td>
-                            <td><span class="badge bg-secondary">{{ e.category }}</span></td>
-                            <td>
+                            <td data-label="ID">{{ e.id }}</td>
+                            <td data-label="Description"><strong>{{ e.title }}</strong></td>
+                            <td data-label="Amount"><span class="text-danger">${{ "%.2f"|format(e.amount) }}</span></td>
+                            <td data-label="Category"><span class="badge bg-secondary">{{ e.category }}</span></td>
+                            <td data-label="Status">
                                 {% if e.status == 'Paid' %}
                                     <span class="badge bg-success">Paid</span>
                                 {% else %}
                                     <span class="badge bg-warning text-dark">Unpaid</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Due Date">
                                 {% if e.due_date %}
                                     {{ e.due_date.strftime('%Y-%m-%d') }}
                                     <br>
@@ -98,8 +98,8 @@
                                     <span class="text-muted small">No deadline</span>
                                 {% endif %}
                             </td>
-                            <td>{{ e.recorded_by }}</td>
-                            <td>
+                            <td data-label="Recorded By">{{ e.recorded_by }}</td>
+                            <td data-label="Actions">
                                 <div class="d-flex gap-1">
                                     <form action="{{ url_for('toggle_expense_status', expense_id=e.id) }}" method="POST" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         {% if e.status == 'Unpaid' %}
@@ -225,7 +225,7 @@
         let currentTheme = html.getAttribute('data-bs-theme');
         let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
+        localStorage.setItem('shoppro-theme', newTheme);
     }
 </script>
 </body>

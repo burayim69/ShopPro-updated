@@ -8,14 +8,14 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+    <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('shoppro-theme') || 'dark');</script>
 </head>
 <body>
 <div class="wrapper">
     {% include '_sidebar.html' %}
 
-    <main id="content" class="p-4 w-100">
-        <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
+    <main id="content" class="p-4 w-100 dashboard-content">
+        <div class="dashboard-header d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
             <div>
                 <h2 class="mb-1">Dashboard Overview</h2>
                 <p class="text-muted mb-0">Welcome back, <strong>{{ username }}</strong> ({{ role }})</p>
@@ -46,11 +46,12 @@
 
         <!-- Today snapshot -->
         <div class="row g-3 mb-4">
-            <div class="col-sm-6 col-lg-3"><div class="today-card today-sales"><span>Today's Sales</span><strong>${{ "%.2f"|format(today_revenue) }}</strong></div></div>
-            <div class="col-sm-6 col-lg-3"><div class="today-card today-stock"><span>Low Stock Items</span><strong>{{ low_stock_count }}</strong></div></div>
-            <div class="col-sm-6 col-lg-3"><div class="today-card today-bills"><span>Unpaid Bills</span><strong>{{ unpaid_expenses|length }}</strong></div></div>
-            <div class="col-sm-6 col-lg-3">
-                <div class="card p-3 shadow-sm border-start border-success border-4 h-100">
+            <div class="col-sm-6 col-lg-3 today-card-col"><div class="today-card today-sales"><i class="fa-solid fa-arrow-trend-up stat-icon"></i><span>Today's Sales</span><strong>${{ "%.2f"|format(today_revenue) }}</strong><small>Revenue collected today</small></div></div>
+            <div class="col-sm-6 col-lg-3 today-card-col"><div class="today-card today-stock"><i class="fa-solid fa-boxes-stacked stat-icon"></i><span>Low Stock Items</span><strong>{{ low_stock_count }}</strong><small>Needs your attention</small></div></div>
+            <div class="col-sm-6 col-lg-3 today-card-col"><div class="today-card today-bills"><i class="fa-solid fa-file-invoice-dollar stat-icon"></i><span>Unpaid Bills</span><strong>{{ unpaid_expenses|length }}</strong><small>Outstanding expenses</small></div></div>
+            <div class="col-sm-6 col-lg-3 today-card-col">
+                <div class="card p-3 shadow-sm border-start border-success border-4 h-100 today-profit">
+                    <i class="fa-solid fa-wallet stat-icon"></i>
                     <small class="text-muted">Net Profit</small>
                     <h3 class="text-success mb-0">${{ "%.2f"|format(net_profit) }}</h3>
                     <small>Gross: ${{ "%.2f"|format(gross_profit) }}</small>
@@ -115,7 +116,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-sm-6 col-xl-3"><div class="card p-3 shadow-sm h-100"><small class="text-muted">Total Revenue</small><h3 class="mb-0">${{ "%.2f"|format(total_revenue) }}</h3><small>All-time sales</small></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="card p-3 shadow-sm h-100 summary-revenue"><small class="text-muted">Total Revenue</small><h3 class="mb-0">${{ "%.2f"|format(total_revenue) }}</h3><small>All-time sales</small></div></div>
             <div class="col-sm-6 col-xl-3">
                 <div class="card p-3 shadow-sm h-100">
                     <small class="text-muted">Total Expenses</small>
@@ -132,7 +133,7 @@ function toggleTheme() {
   const h = document.documentElement;
   const t = h.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
   h.setAttribute('data-bs-theme', t);
-  localStorage.setItem('theme', t);
+    localStorage.setItem('shoppro-theme', t);
 }
 
 const revenueData = JSON.parse('{{ weekly_revenue_data | tojson | safe }}');
@@ -143,7 +144,8 @@ new Chart(document.getElementById('revenueChart'), {
         datasets: [{
             label: 'Revenue ($)',
             data: revenueData,
-            backgroundColor: '#0d6efd',
+            backgroundColor: '#E0E0E0',
+            hoverBackgroundColor: '#F2F2F2',
             borderRadius: 6,
             borderSkipped: false
         }]
@@ -152,7 +154,10 @@ new Chart(document.getElementById('revenueChart'), {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
+        scales: {
+            x: { ticks: { color: '#A0A0A0' }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: '#A0A0A0' }, grid: { color: '#333333' } }
+        }
     }
 });
 </script>
