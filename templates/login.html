@@ -6,24 +6,25 @@
     <title>Sign in - ShopPro</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
         :root {
             --bg-body: #FAF7F2;
             --bg-surface: #FFFFFF;
-            --accent-primary: #C1652F;
-            --accent-hover: #A1521F;
-            --text-primary: #3A332E;
-            --text-secondary: #8A7F74;
+            --accent-primary: #0a0a0a;
+            --accent-hover: #161311;
+            --text-primary: #171616;
+            --text-secondary: #1a1109;
             --border-color: #EADFD2;
             --radius-lg: 16px;
         }
 
         [data-bs-theme="dark"] {
-            --bg-body: #1C1815;
+            --bg-body: #15120f;
             --bg-surface: #221C17;
             --text-primary: #ECE6DE;
             --text-secondary: #B3A79A;
-            --border-color: #3A322A;
+            --border-color: #0e0d0c;
         }
 
         body {

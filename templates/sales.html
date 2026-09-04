@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ShopPro - Sales & Returns</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -38,8 +39,100 @@
             {% endif %}
         {% endwith %}
 
-        <!-- Sales Table -->
-        <div class="card p-3 shadow-sm mb-4">
+        <!-- Mobile: Collapsible Sales Accordion (visible on mobile only) -->
+        <div class="card p-3 shadow-sm mb-4 d-md-none">
+            <h4 class="mb-3 text-primary"><i class="fa-solid fa-receipt me-2"></i> Sales Transactions</h4>
+            {% if sales %}
+            <div class="accordion-list">
+                {% for s in sales %}
+                <div class="accordion-item" data-sale-id="{{ s.id }}">
+                    <!-- Accordion Header: Always Visible -->
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <!-- Chevron Toggle Icon -->
+                        <button type="button" class="accordion-toggle-icon" onclick="event.stopPropagation()">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                        
+                        <!-- Transaction Info -->
+                        <div class="accordion-header-content">
+                            <div class="accordion-header-title">#{{ s.id }} · {{ s.product_name }}</div>
+                            <div class="accordion-header-badges">
+                                <span class="badge {% if s.payment_method == 'Cash' %}bg-success{% elif s.payment_method == 'Card' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                    {{ s.payment_method }}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <!-- Total Amount + Receipt Button (Always on Header) -->
+                        <div class="d-flex align-items-center gap-2">
+                            <strong class="text-primary">${{ "%.2f"|format(s.total_price) }}</strong>
+                            <a href="{{ url_for('receipt', sale_id=s.id) }}" class="btn btn-sm btn-primary" style="font-size: 0.75rem; padding: 0.35rem 0.5rem;" onclick="event.stopPropagation()"><i class="fa-solid fa-receipt"></i></a>
+                        </div>
+                    </div>
+                    
+                    <!-- Accordion Body: Expanded Content -->
+                    <div class="accordion-body">
+                        <div class="detail-row">
+                            <span class="detail-label">Quantity</span>
+                            <span class="detail-value">{{ s.quantity }}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Unit Price</span>
+                            <span class="detail-value">${{ "%.2f"|format(s.unit_price) }}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Discount</span>
+                            <span class="detail-value">-${{ "%.2f"|format(s.discount) }}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Returned</span>
+                            <span class="detail-value">{% if s.returned_quantity %}{{ s.returned_quantity }}{% else %}—{% endif %}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Proof</span>
+                            <span class="detail-value">
+                                {% if s.receipt_image %}
+                                    <a href="{{ url_for('static', filename='uploads/' + s.receipt_image) }}" target="_blank" class="text-primary"><i class="fa-solid fa-image"></i> View</a>
+                                {% else %}
+                                    <span class="text-muted">N/A</span>
+                                {% endif %}
+                            </span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Sold By</span>
+                            <span class="detail-value">{{ s.sold_by }}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Date</span>
+                            <span class="detail-value">{{ s.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+                        </div>
+                        
+                        <!-- Refund Action (Staff Only) -->
+                        {% if role == 'staff' %}
+                        <div class="accordion-actions" style="margin-top: 0.75rem;">
+                            {% if s.quantity > s.returned_quantity %}
+                            <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#refundModal{{ s.id }}" onclick="event.stopPropagation()">
+                                <i class="fa-solid fa-rotate-left"></i> Refund
+                            </button>
+                            {% else %}
+                            <span class="badge bg-secondary">Fully refunded</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-center text-muted py-4">
+                <i class="fa-solid fa-receipt fa-2x mb-3 d-block"></i>
+                <strong>No sales yet</strong>
+            </p>
+            {% endif %}
+        </div>
+
+        <!-- Desktop: Sales Table (hidden on mobile) -->
+        <div class="card p-3 shadow-sm mb-4 d-none d-md-block">
             <h4 class="mb-3 text-primary"><i class="fa-solid fa-receipt me-2"></i> Sales Transactions</h4>
             <div class="table-responsive">
             <table class="table table-hover align-middle table-mobile-cards">
@@ -191,6 +284,11 @@
         let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         html.setAttribute('data-bs-theme', newTheme);
         localStorage.setItem('shoppro-theme', newTheme);
+    }
+
+    function toggleAccordion(header) {
+        const item = header.closest('.accordion-item');
+        item.classList.toggle('open');
     }
 </script>
 </body>
