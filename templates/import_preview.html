@@ -116,7 +116,7 @@
                                 <tr>
                                     <td><strong>{{ item.name }}</strong></td>
                                     <td>{{ item.quantity }}</td>
-                                    <td>{{ item.unit }}</td>
+                                    <td>{{ item.unit or 'units' }}</td>
                                     <td>
                                         {% if item.price %}
                                             ${{ "%.2f"|format(item.price) }}

@@ -19,6 +19,7 @@ from io import StringIO
 from flask import Flask, flash, redirect, render_template, request, session, url_for, make_response, send_file
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text, inspect
+from sqlalchemy.orm import synonym
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -273,7 +274,8 @@ class Product(db.Model):
     category = db.Column(db.String(50), nullable=False)
     stock = db.Column(db.Float, nullable=False, default=0.0)
     original_stock = db.Column(db.Float, nullable=False, default=0.0)
-    stock_unit = db.Column(db.String(20), nullable=False, default='units', server_default='units')
+    unit = db.Column(db.String(20), nullable=False, default='units', server_default='units')
+    stock_unit = synonym('unit')
     price = db.Column(db.Float, nullable=False, default=0.0)
     cost_price = db.Column(db.Float, nullable=False, default=0.0, server_default='0')
     sku = db.Column(db.String(60), nullable=True)
@@ -530,6 +532,35 @@ def products():
         role=current_user.role,
         sale_token=sale_token,
     )
+
+
+@app.route('/bulk_update_category', methods=['POST'])
+@login_required
+def bulk_update_category():
+    if current_user.role != 'staff':
+        flash('Only staff can update product sections.', 'danger')
+        return redirect(url_for('products'))
+
+    product_ids = request.form.getlist('product_ids')
+    category = (request.form.get('category') or '').strip()
+    if not product_ids or not category:
+        flash('Select at least one product and a destination section.', 'warning')
+        return redirect(url_for('products'))
+
+    if not Category.query.filter_by(name=category).first():
+        flash('That section does not exist.', 'danger')
+        return redirect(url_for('products'))
+
+    products_to_update = Product.query.filter(Product.id.in_(product_ids)).all()
+    for product in products_to_update:
+        product.category = category
+        db.session.add(ActivityLog(
+            action=f'Moved product {product.name} to {category}',
+            username=current_user.username,
+        ))
+    db.session.commit()
+    flash(f'{len(products_to_update)} product(s) moved to {category}.', 'success')
+    return redirect(url_for('products'))
 
 
 @app.route('/add_category', methods=['POST'])
@@ -855,7 +886,8 @@ def add_product():
     if not name or not category:
         flash('Product name and category are required.', 'danger')
         return redirect(url_for('products'))
-    stock_to_add, stock_unit = parse_quantity_with_unit(request.form.get('stock'), 'Initial stock')
+    unit = (request.form.get('unit') or 'units').strip()[:20]
+    stock_to_add, stock_unit = parse_quantity_with_unit(request.form.get('stock'), 'Initial stock', unit)
     price = parse_nonnegative_number(request.form.get('price'), 'Price')
     cost_price = parse_nonnegative_number(request.form.get('cost_price'), 'Cost price')
     min_stock = parse_nonnegative_number(request.form.get('min_stock'), 'Low-stock level')
@@ -876,7 +908,7 @@ def add_product():
     if existing_product:
         existing_product.stock = stock_to_add
         existing_product.original_stock = stock_to_add
-        existing_product.stock_unit = stock_unit
+        existing_product.unit = stock_unit
         existing_product.price = price 
         existing_product.cost_price = cost_price
         existing_product.sku = request.form.get('sku', '').strip() or None
@@ -893,7 +925,7 @@ def add_product():
             category=category, 
             stock=stock_to_add, 
             original_stock=stock_to_add,
-            stock_unit=stock_unit,
+            unit=stock_unit,
             price=price,
             cost_price=cost_price,
             sku=request.form.get('sku', '').strip() or None,
@@ -1172,6 +1204,7 @@ def edit_product(product_id):
     
     product.name = request.form.get('name')
     product.category = request.form.get('category')
+    product.unit = (request.form.get('unit') or product.unit or 'units').strip()[:20]
     price = parse_nonnegative_number(request.form.get('price'), 'Price')
     cost_price = parse_nonnegative_number(request.form.get('cost_price'), 'Cost price')
     min_stock = parse_nonnegative_number(request.form.get('min_stock'), 'Low-stock level')
@@ -1359,7 +1392,7 @@ def parse_excel_inventory(file_path):
             sku = None
             category = None
             supplier = None
-            unit = 'units'  # default
+            unit = None
             
             try:
                 # Required: name
@@ -1416,7 +1449,7 @@ def parse_excel_inventory(file_path):
                 if unit_col:
                     unit_val = row[unit_col - 1].value
                     if unit_val:
-                        unit = str(unit_val).strip()
+                        unit = str(unit_val).strip()[:20]
                 
                 # If any errors, skip this row
                 if row_errors:
@@ -1475,11 +1508,11 @@ def apply_inventory_import(data, db, Product, Category, ActivityLog, current_use
                 if row_data['supplier']:
                     existing.supplier = row_data['supplier']
                 if row_data['unit']:
-                    existing.stock_unit = row_data['unit']
+                    existing.unit = row_data['unit']
                 
                 db.session.add(existing)
                 updated += 1
-                action = f"Updated product '{row_data['name']}': +{row_data['quantity']} {row_data['unit']}"
+                action = f"Updated product '{row_data['name']}': +{row_data['quantity']} {row_data['unit'] or existing.unit}"
             else:
                 # Create new product
                 new_product = Product(
@@ -1487,7 +1520,8 @@ def apply_inventory_import(data, db, Product, Category, ActivityLog, current_use
                     sku=row_data['sku'],
                     category=row_data['category'] or 'Uncategorized',
                     stock=row_data['quantity'],
-                    stock_unit=row_data['unit'],
+                    unit=row_data['unit'] or 'units',
+                    original_stock=row_data['quantity'],
                     price=row_data['price'] or 0,
                     cost_price=0,
                     supplier=row_data['supplier'],
@@ -1495,7 +1529,7 @@ def apply_inventory_import(data, db, Product, Category, ActivityLog, current_use
                 )
                 db.session.add(new_product)
                 imported += 1
-                action = f"Created new product '{row_data['name']}': {row_data['quantity']} {row_data['unit']}"
+                action = f"Created new product '{row_data['name']}': {row_data['quantity']} {row_data['unit'] or 'units'}"
                 
                 # Auto-create category if new
                 if row_data['category'] and not Category.query.filter_by(name=row_data['category']).first():
@@ -1699,7 +1733,7 @@ def export_data(data_type):
     rows, headers = [], []
     if data_type == 'products':
         headers = ['Name', 'SKU', 'Category', 'Stock', 'Unit', 'Low-stock level', 'Cost price', 'Selling price', 'Supplier', 'Shelf location', 'Expiration date']
-        rows = [[p.name, p.sku or '', p.category, p.stock, p.stock_unit or 'units', p.min_stock, p.cost_price, p.price, p.supplier or '', p.shelf_location or '', p.expiration_date or ''] for p in Product.query.order_by(Product.name).all()]
+        rows = [[p.name, p.sku or '', p.category, p.stock, p.unit or 'units', p.min_stock, p.cost_price, p.price, p.supplier or '', p.shelf_location or '', p.expiration_date or ''] for p in Product.query.order_by(Product.name).all()]
     elif data_type == 'sales':
         headers = ['ID', 'Section', 'Product', 'Quantity', 'Returned', 'Unit price', 'Unit cost', 'Total', 'Payment method', 'Sold by', 'Date']
         rows = [[s.id, s.category or 'Uncategorized', s.product_name, s.quantity, s.returned_quantity, s.unit_price, s.unit_cost, s.total_price, s.payment_method, s.sold_by, s.timestamp] for s in Sale.query.order_by(Sale.timestamp.desc()).all()]
@@ -1738,7 +1772,7 @@ def initialize_database():
 
         migrations = {
             'product': {
-                'stock_unit': "ALTER TABLE product ADD COLUMN stock_unit VARCHAR(20) NOT NULL DEFAULT 'units'",
+                'unit': "ALTER TABLE product ADD COLUMN unit VARCHAR(20) NOT NULL DEFAULT 'units'",
                 'cost_price': "ALTER TABLE product ADD COLUMN cost_price FLOAT NOT NULL DEFAULT 0",
                 'sku': 'ALTER TABLE product ADD COLUMN sku VARCHAR(60)',
                 'supplier': 'ALTER TABLE product ADD COLUMN supplier VARCHAR(100)',
@@ -1755,11 +1789,17 @@ def initialize_database():
             },
         }
 
+        legacy_stock_unit = False
         for table_name, column_statements in migrations.items():
             existing_columns = {column['name'] for column in inspector.get_columns(table_name)}
+            if table_name == 'product':
+                legacy_stock_unit = 'stock_unit' in existing_columns and 'unit' not in existing_columns
             for column_name, statement in column_statements.items():
                 if column_name not in existing_columns:
                     db.session.execute(text(statement))
+
+        if legacy_stock_unit:
+            db.session.execute(text("UPDATE product SET unit = stock_unit WHERE stock_unit IS NOT NULL"))
 
         # Give older sales a best-effort section from the current product list.
         product_sections = {product.name: product.category for product in Product.query.all()}
