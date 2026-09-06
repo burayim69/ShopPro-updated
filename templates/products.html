@@ -51,12 +51,15 @@
 
         <!-- Actions Bar -->
         <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
-            <form action="{{ url_for('products') }}" method="GET" class="d-flex gap-2 flex-grow-1 product-search" style="max-width: 520px;">
+            <form id="product-search-form" action="{{ url_for('products') }}" method="GET" class="d-flex gap-2 flex-grow-1 product-search" style="max-width: 520px;">
                 {% if selected_category %}
                 <input type="hidden" name="category" value="{{ selected_category }}">
                 {% endif %}
-                <input type="text" id="searchInput" name="search" class="form-control" placeholder="Search product, category, or SKU..." value="{{ search_query }}" oninput="liveSearch()" autofocus>
-                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-search"></i></button>
+                <div class="input-group">
+                    <input type="text" id="search-input" name="search" class="form-control" placeholder="Search product, category, SKU, or location..." value="{{ search_query }}" autofocus>
+                    <button type="button" id="clear-search" class="btn btn-outline-secondary" aria-label="Clear search" title="Clear search" hidden><i class="fa-solid fa-xmark"></i></button>
+                    <button type="submit" class="btn btn-outline-primary" aria-label="Search"><i class="fa-solid fa-search"></i></button>
+                </div>
             </form>
 
             <div class="d-flex gap-2 align-items-center flex-wrap">
@@ -105,7 +108,7 @@
             {% if products %}
             <div class="accordion-list">
                 {% for p in products %}
-                <div class="accordion-item" data-product-id="{{ p.id }}">
+                <div class="accordion-item" data-product-id="{{ p.id }}" data-category="{{ p.category|e }}" data-search-text="{{ [p.name, p.category, p.sku or '', p.shelf_location or '']|join(' ')|e }}">
                     <!-- Accordion Header: Always Visible -->
                     <div class="accordion-header" onclick="toggleAccordion(this)">
                         <!-- Chevron Toggle Icon -->
@@ -246,7 +249,7 @@
                 </thead>
                 <tbody>
                     {% for p in products %}
-                    <tr>
+                    <tr data-product-id="{{ p.id }}" data-category="{{ p.category|e }}" data-search-text="{{ [p.name, p.category, p.sku or '', p.shelf_location or '']|join(' ')|e }}">
                         {% if role == 'staff' %}<td data-label="Select"><input type="checkbox" name="product_ids" value="{{ p.id }}" form="bulk-category-form-desktop" class="form-check-input" aria-label="Select {{ p.name }}"></td>{% endif %}
                         <td data-label="Name"><strong>{{ p.name }}</strong>{% if role == 'staff' %}<br><small class="text-muted">{{ p.supplier or 'No supplier' }}</small>{% endif %}</td>
                         <td data-label="Category"><span class="badge bg-secondary">{{ p.category }}</span></td>
@@ -584,22 +587,43 @@
         document.getElementById('deleteCategoryForm').action = `/delete_category/${encodeURIComponent(categoryName)}`;
     }
 
-    function liveSearch() {
-        let input = document.getElementById('searchInput').value.toLowerCase().trim();
-        let tableRows = document.querySelectorAll('.table tbody tr');
+    const searchInput = document.getElementById('search-input');
+    const clearSearchButton = document.getElementById('clear-search');
+    const searchForm = document.getElementById('product-search-form');
+    const activeCategory = {{ selected_category|tojson }};
+    let searchDebounce;
 
-        tableRows.forEach(row => {
-            if (row.cells.length <= 1) return; 
-            let productName = row.cells[0].textContent.toLowerCase();
-            let categoryName = row.cells[1].textContent.toLowerCase();
+    function applyProductFilters() {
+        const searchText = searchInput.value.toLowerCase().trim();
+        const categoryFilter = searchText ? '' : (activeCategory || '');
+        const products = document.querySelectorAll('[data-product-id][data-search-text]');
 
-            if (input === '' || productName.includes(input) || categoryName.includes(input)) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
+        products.forEach(product => {
+            const matchesCategory = !categoryFilter || product.dataset.category === categoryFilter;
+            const matchesSearch = !searchText || product.dataset.searchText.toLowerCase().includes(searchText);
+            product.style.display = matchesCategory && matchesSearch ? '' : 'none';
         });
+
+        clearSearchButton.hidden = !searchText;
     }
+
+    function debouncedProductFilter() {
+        window.clearTimeout(searchDebounce);
+        searchDebounce = window.setTimeout(applyProductFilters, 175);
+    }
+
+    searchInput.addEventListener('input', debouncedProductFilter);
+    searchForm.addEventListener('submit', event => {
+        event.preventDefault();
+        window.clearTimeout(searchDebounce);
+        applyProductFilters();
+    });
+    clearSearchButton.addEventListener('click', () => {
+        searchInput.value = '';
+        applyProductFilters();
+        searchInput.focus();
+    });
+    applyProductFilters();
 
     document.querySelectorAll('.payment-select').forEach(select => {
         select.addEventListener('change', function() {

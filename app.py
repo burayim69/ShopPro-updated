@@ -511,14 +511,7 @@ def products():
 
     categories = [c.name for c in Category.query.all()]
 
-    query = Product.query
-    if selected_category:
-        query = query.filter_by(category=selected_category)
-
-    if search_query:
-        query = query.filter(Product.name.ilike(f'%{search_query}%'))
-
-    products_list = query.all()
+    products_list = Product.query.all()
 
     sale_token = str(uuid.uuid4())
     session['sale_token'] = sale_token
